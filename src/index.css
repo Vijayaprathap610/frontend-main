@@ -1,0 +1,65 @@
+/* Global */
+:root {
+    --primary: #ff4d4f;
+    --dark: #1f1f1f;
+    --muted: #8c8c8c;
+}
+
+body {
+    background-color: #fafafa;
+    color: #1f1f1f;
+}
+
+/* Card shadow + size control */
+.card-shadow {
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+    border: none;
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.card-shadow:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+}
+
+.card-sm {
+    max-width: 280px;
+}
+
+.card-md {
+    max-width: 360px;
+}
+
+.card-lg {
+    max-width: 480px;
+}
+
+/* Nav item icon animations */
+.nav-icon {
+    transition: transform .2s ease, color .2s ease;
+}
+
+.nav-icon:hover {
+    transform: scale(1.1);
+    color: var(--primary);
+}
+
+/* Carousel banner height */
+.banner-slide img {
+    height: 280px;
+    width: 100%;
+    object-fit: cover;
+    border-radius: 12px;
+}
+
+/* Notification bubble */
+.notification-bubble {
+    background: var(--primary);
+    color: #fff;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 12px;
+    position: absolute;
+    top: -6px;
+    right: -6px;
+}
