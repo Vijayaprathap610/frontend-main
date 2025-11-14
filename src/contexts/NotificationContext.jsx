@@ -1,84 +1,68 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { AuthContext } from "../contexts/AuthContext.jsx";
+import { useAuth } from "../contexts/AuthContext.jsx";
 
 const NotificationContext = createContext(null);
-const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const API = import.meta.env.VITE_API_URL || "https://food-backend-44sv.onrender.com";
 
-function NotificationProvider({ children }) {
-  const { user } = useContext(AuthContext);
+export function NotificationProvider({ children }) {
+  const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
 
-  // 🔐 Token helper
   const getAuthHeader = () => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      toast.warn("Missing token. Please log in.");
-      return null;
-    }
-    return { Authorization: `Bearer ${token}` };
+    if (!user?.token) return {};
+    return { Authorization: `Bearer ${user.token}` };
   };
 
-  // 📥 Fetch notifications
   useEffect(() => {
-    if (!user) return;
+    if (!user?.token) return;
 
-    const headers = getAuthHeader();
-    if (!headers) return;
-
-    (async () => {
+    const fetchNotifications = async () => {
       try {
-        const { data } = await axios.get(`${API}/api/notifications/showNotify`, { headers });
-        setNotifications(Array.isArray(data) ? data : []);
+        const { data } = await axios.get(`${API}/api/notifications/showNotify`, {
+          headers: getAuthHeader(),
+        });
+        // ✅ Fix: extract array from { success, data }
+        setNotifications(Array.isArray(data?.data) ? data.data : []);
       } catch (err) {
         if (err.response?.status === 401) {
           toast.warn("Session expired. Please log in again.");
         } else {
           console.error("Notification fetch error:", err);
-          toast.error("Failed to load notifications.");
         }
       }
-    })();
+    };
+
+    fetchNotifications();
   }, [user]);
 
-  // ✅ Mark as seen
   async function markSeen(id) {
-    const headers = getAuthHeader();
-    if (!headers) return;
-
     try {
       await axios.put(
-        `${API}/api/notifications/editNotify/${id}`,
+        `${API}/api/notifications/editNotify/${id}/seen`, // ✅ corrected endpoint
         { seen: true },
-        { headers }
+        { headers: getAuthHeader() }
       );
       setNotifications((prev) =>
         prev.map((n) => (n._id === id ? { ...n, seen: true } : n))
       );
     } catch (err) {
-      console.error("Mark seen error:", err);
       toast.error("Failed to mark notification as seen.");
     }
   }
 
-  const value = { notifications, markSeen };
-
   return (
-    <NotificationContext.Provider value={value}>
+    <NotificationContext.Provider value={{ notifications, markSeen }}>
       {children}
     </NotificationContext.Provider>
   );
 }
 
-// 🧩 Hook export
-function useNotifications() {
+export function useNotifications() {
   const ctx = useContext(NotificationContext);
   if (!ctx) {
     throw new Error("useNotifications must be used within <NotificationProvider>");
   }
   return ctx;
 }
-
-export default NotificationProvider;
-export { useNotifications };

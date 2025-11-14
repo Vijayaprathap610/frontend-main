@@ -5,7 +5,7 @@ import App from './App.jsx'
 import "bootstrap/dist/css/bootstrap.min.css";
 import "react-toastify/dist/ReactToastify.css";
 import { AuthProvider } from './contexts/AuthContext.jsx';
-import NotificationProvider from './contexts/NotificationContext.jsx';
+import { NotificationProvider } from './contexts/NotificationContext.jsx';
 import { ToastContainer } from 'react-toastify';
 import { BrowserRouter } from 'react-router-dom'
 

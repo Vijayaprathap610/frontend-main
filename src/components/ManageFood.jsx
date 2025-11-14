@@ -1,17 +1,19 @@
 import axios from "axios";
-import React, { useEffect, useState, useContext } from "react";
-import { Button, Card, Col, Container, Form, Row } from "react-bootstrap";
+import React, { useEffect, useState } from "react";
+import { Button, Card, Col, Container, Form, Row, Spinner } from "react-bootstrap";
 import { toast } from "react-toastify";
 import FoodCard from "../components/FoodCard";
-import { AuthContext } from "../contexts/AuthContext.jsx";
+import { useAuth } from "../contexts/AuthContext";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const API = import.meta.env.VITE_API_URL || "https://food-backend-44sv.onrender.com";
 
 function ManageFood() {
-    const { user } = useContext(AuthContext);
+    const { user } = useAuth();
+    const token = user?.token;
     const [hotels, setHotels] = useState([]);
     const [selectedHotel, setSelectedHotel] = useState("");
     const [foods, setFoods] = useState([]);
+    const [loadingFoods, setLoadingFoods] = useState(false);
     const [form, setForm] = useState({
         name: "",
         description: "",
@@ -20,37 +22,33 @@ function ManageFood() {
         available: true,
     });
 
-    const token = localStorage.getItem("token");
-
-    // ✅ Load hotels owned by this user
     useEffect(() => {
-        if (!user?._id) return;
+        if (!token) return;
         (async () => {
             try {
-                const { data } = await axios.get(`${API}/api/hotels/showHotel/${user._id}`, {
-                    'Content-Type': 'application/json',
-                    headers: { Authorization: `Bearer ${token}` },
-                });
-                setHotels(Array.isArray(data) ? data : []);
+                const { data } = await axios.get(`${API}/api/hotels/showHotels`);
+                setHotels(data?.data || []);
             } catch (err) {
                 console.error("Failed to load hotels:", err);
                 toast.error("Failed to load hotels");
             }
         })();
-    }, [user?._id]);
+    }, [token]);
 
-    // ✅ Load foods for selected hotel
     async function loadFoods() {
         if (!selectedHotel) return;
+        setLoadingFoods(true);
         try {
-            const { data } = await axios.get(`${API}/api/foods/showFoods/${selectedHotel}`, {
-                'Content-Type': 'application/json',
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            setFoods(Array.isArray(data) ? data : []);
+            const { data } = await axios.get(
+                `${API}/api/foods/showFoods?hotelId=${selectedHotel}`,
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            setFoods(data?.data || []);
         } catch (err) {
             console.error("Failed to load foods:", err);
             toast.error("Failed to load foods");
+        } finally {
+            setLoadingFoods(false);
         }
     }
 
@@ -58,21 +56,15 @@ function ManageFood() {
         loadFoods();
     }, [selectedHotel]);
 
-    // ✅ Create food
     async function createFood(e) {
         e.preventDefault();
         try {
-            const payload = {
-                ...form,
-                hotelId: selectedHotel,
-                price: Number(form.price),
-            };
+            const payload = { ...form, hotelId: selectedHotel, price: Number(form.price) };
             const { data } = await axios.post(`${API}/api/foods/addFood`, payload, {
-                'Content-Type': 'application/json',
                 headers: { Authorization: `Bearer ${token}` },
             });
             toast.success("Food added");
-            setFoods((prev) => [data, ...prev]);
+            setFoods((prev) => [data.data, ...prev]);
             setForm({ name: "", description: "", price: "", image: "", available: true });
         } catch (err) {
             console.error("Add failed:", err);
@@ -80,26 +72,23 @@ function ManageFood() {
         }
     }
 
-    // ✅ Toggle availability
     async function toggleAvailability(food) {
         try {
             const { data } = await axios.put(
                 `${API}/api/foods/editFood/${food._id}`,
                 { available: !food.available },
-                { 'Content-Type': 'application/json', headers: { Authorization: `Bearer ${token}` } }
+                { headers: { Authorization: `Bearer ${token}` } }
             );
-            setFoods((prev) => prev.map((f) => (f._id === food._id ? data : f)));
+            setFoods((prev) => prev.map((f) => (f._id === food._id ? data.data : f)));
         } catch (err) {
             console.error("Update failed:", err);
             toast.error("Update failed");
         }
     }
 
-    // ✅ Delete food
     async function deleteFood(id) {
         try {
             await axios.delete(`${API}/api/foods/eraseFood/${id}`, {
-                'Content-Type': 'application/json',
                 headers: { Authorization: `Bearer ${token}` },
             });
             setFoods((prev) => prev.filter((f) => f._id !== id));
@@ -112,14 +101,11 @@ function ManageFood() {
 
     return (
         <Container className="mt-3">
-            <Card className="card-shadow p-3 mb-3">
+            <Card className="shadow-sm p-3 mb-3">
                 <Form>
-                    <Form.Group className="mb-3">
+                    <Form.Group>
                         <Form.Label>Select restaurant</Form.Label>
-                        <Form.Select
-                            value={selectedHotel}
-                            onChange={(e) => setSelectedHotel(e.target.value)}
-                        >
+                        <Form.Select value={selectedHotel} onChange={(e) => setSelectedHotel(e.target.value)}>
                             <option value="">Choose...</option>
                             {hotels.map((h) => (
                                 <option key={h._id} value={h._id}>
@@ -134,8 +120,8 @@ function ManageFood() {
             {selectedHotel && (
                 <Row>
                     <Col md={5}>
-                        <Card className="card-shadow p-3">
-                            <h5>Add food item</h5>
+                        <Card className="p-3 shadow-sm">
+                            <h5>🍔 Add Food Item</h5>
                             <Form onSubmit={createFood}>
                                 <Form.Group className="mb-2">
                                     <Form.Label>Name</Form.Label>
@@ -145,26 +131,25 @@ function ManageFood() {
                                         required
                                     />
                                 </Form.Group>
+
                                 <Form.Group className="mb-2">
                                     <Form.Label>Description</Form.Label>
                                     <Form.Control
                                         value={form.description}
-                                        onChange={(e) =>
-                                            setForm({ ...form, description: e.target.value })
-                                        }
+                                        onChange={(e) => setForm({ ...form, description: e.target.value })}
                                     />
                                 </Form.Group>
+
                                 <Form.Group className="mb-2">
                                     <Form.Label>Price</Form.Label>
                                     <Form.Control
                                         type="number"
                                         value={form.price}
-                                        onChange={(e) =>
-                                            setForm({ ...form, price: e.target.value })
-                                        }
+                                        onChange={(e) => setForm({ ...form, price: e.target.value })}
                                         required
                                     />
                                 </Form.Group>
+
                                 <Form.Group className="mb-2">
                                     <Form.Label>Image URL</Form.Label>
                                     <Form.Control
@@ -172,46 +157,45 @@ function ManageFood() {
                                         onChange={(e) => setForm({ ...form, image: e.target.value })}
                                     />
                                 </Form.Group>
+
                                 <Form.Group className="mb-3">
                                     <Form.Check
                                         type="switch"
                                         label="Available"
                                         checked={form.available}
-                                        onChange={(e) =>
-                                            setForm({ ...form, available: e.target.checked })
-                                        }
+                                        onChange={(e) => setForm({ ...form, available: e.target.checked })}
                                     />
                                 </Form.Group>
+
                                 <Button type="submit" variant="danger">
                                     Add
                                 </Button>
                             </Form>
                         </Card>
                     </Col>
+
                     <Col md={7}>
-                        <Row xs={2} md={3} className="g-3">
-                            {foods.map((f) => (
-                                <Col key={f._id}>
-                                    <FoodCard food={f} onAdd={() => { }} />
-                                    <div className="d-flex gap-2 mt-2">
-                                        <Button
-                                            size="sm"
-                                            variant="outline-secondary"
-                                            onClick={() => toggleAvailability(f)}
-                                        >
-                                            {f.available ? "Disable" : "Enable"}
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant="outline-danger"
-                                            onClick={() => deleteFood(f._id)}
-                                        >
-                                            Delete
-                                        </Button>
-                                    </div>
-                                </Col>
-                            ))}
-                        </Row>
+                        {loadingFoods ? (
+                            <Spinner animation="border" />
+                        ) : foods.length ? (
+                            <Row xs={2} md={3} className="g-3">
+                                {foods.map((f) => (
+                                    <Col key={f._id}>
+                                        <FoodCard food={f} />
+                                        <div className="d-flex gap-2 mt-2">
+                                            <Button size="sm" variant="outline-secondary" onClick={() => toggleAvailability(f)}>
+                                                {f.available ? "Disable" : "Enable"}
+                                            </Button>
+                                            <Button size="sm" variant="outline-danger" onClick={() => deleteFood(f._id)}>
+                                                Delete
+                                            </Button>
+                                        </div>
+                                    </Col>
+                                ))}
+                            </Row>
+                        ) : (
+                            <p className="text-muted">No food items found.</p>
+                        )}
                     </Col>
                 </Row>
             )}

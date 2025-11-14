@@ -1,85 +1,86 @@
-import React, { useContext, useEffect, useState } from "react";
-import { AuthContext } from "../contexts/AuthContext.jsx";
+import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { Container, Row, Col, Card, Form, Button } from "react-bootstrap";
+import { Container, Row, Col, Card, Form, Button, Spinner } from "react-bootstrap";
 import HotelCard from "../components/HotelCard";
+import { useAuth } from "../contexts/AuthContext";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const API = import.meta.env.VITE_API_URL || "https://food-backend-44sv.onrender.com";
 
 function ManageHotel() {
-    const { user } = useContext(AuthContext);
+    const { user } = useAuth();
+    const token = user?.token;
     const [hotels, setHotels] = useState([]);
     const [form, setForm] = useState({
         name: "",
-        address: "",
         phone: "",
         description: "",
+        address: { street: "", city: "", state: "", pincode: "" },
     });
-
-    const token = localStorage.getItem("token");
-
-    const load = async () => {
-        if (!user?._id) return;
-        try {
-            const { data } = await axios.get(`${API}/api/hotels/showHotel/${user._id}`, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-            });
-            setHotels(Array.isArray(data) ? data : []);
-        } catch (err) {
-            console.error("Failed to load hotels:", err);
-            toast.error("Failed to load hotels");
-            setHotels([]);
-        }
-    };
+    const [loading, setLoading] = useState(false);
+    const [fetching, setFetching] = useState(true);
 
     useEffect(() => {
-        load();
-    }, [user?._id]);
+        if (!token) return;
+        (async () => {
+            try {
+                const { data } = await axios.get(`${API}/api/hotels/showHotels`);
+                const myHotels = (data?.data || []).filter(
+                    (h) => String(h.owner?._id || h.owner) === String(user?._id)
+                );
+                setHotels(myHotels);
+            } catch (err) {
+                console.error("Load hotels error:", err);
+                toast.error("Failed to load hotels");
+            } finally {
+                setFetching(false);
+            }
+        })();
+    }, [token, user?._id]);
 
-    const createHotel = async (e) => {
+    async function createHotel(e) {
         e.preventDefault();
+        setLoading(true);
         try {
             const { data } = await axios.post(`${API}/api/hotels/addHotel`, form, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
+                headers: { Authorization: `Bearer ${token}` },
             });
             toast.success("Hotel created");
-            setHotels((prev) => [data, ...prev]);
-            setForm({ name: "", address: "", phone: "", description: "" });
+            setHotels((prev) => [data.data, ...prev]);
+            setForm({
+                name: "",
+                phone: "",
+                description: "",
+                address: { street: "", city: "", state: "", pincode: "" },
+            });
         } catch (err) {
-            console.error("Create failed:", err);
-            toast.error("Create failed");
+            console.error("Create hotel error:", err);
+            toast.error(err?.response?.data?.message || "Failed to create hotel");
+        } finally {
+            setLoading(false);
         }
-    };
+    }
 
-    const deleteHotel = async (id) => {
+    async function handleDelete(id) {
+        if (!confirm("Delete this hotel?")) return;
         try {
             await axios.delete(`${API}/api/hotels/eraseHotel/${id}`, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
+                headers: { Authorization: `Bearer ${token}` },
             });
-            toast.success("Deleted");
             setHotels((prev) => prev.filter((h) => h._id !== id));
+            toast.success("Hotel removed");
         } catch (err) {
-            console.error("Delete failed:", err);
-            toast.error("Delete failed");
+            console.error("Delete error:", err);
+            toast.error("Failed to delete hotel");
         }
-    };
+    }
 
     return (
         <Container className="mt-4">
             <Row>
                 <Col md={5}>
-                    <Card className="card-shadow p-3">
-                        <h5>Create Restaurant</h5>
+                    <Card className="p-3 shadow-sm">
+                        <h5 className="mb-3">🏨 Create Hotel</h5>
                         <Form onSubmit={createHotel}>
                             <Form.Group className="mb-2">
                                 <Form.Label>Name</Form.Label>
@@ -89,14 +90,7 @@ function ManageHotel() {
                                     required
                                 />
                             </Form.Group>
-                            <Form.Group className="mb-2">
-                                <Form.Label>Address</Form.Label>
-                                <Form.Control
-                                    value={form.address}
-                                    onChange={(e) => setForm({ ...form, address: e.target.value })}
-                                    required
-                                />
-                            </Form.Group>
+
                             <Form.Group className="mb-2">
                                 <Form.Label>Phone</Form.Label>
                                 <Form.Control
@@ -105,35 +99,52 @@ function ManageHotel() {
                                     required
                                 />
                             </Form.Group>
-                            <Form.Group className="mb-3">
+
+                            <Form.Group className="mb-2">
                                 <Form.Label>Description</Form.Label>
                                 <Form.Control
                                     as="textarea"
-                                    rows={3}
+                                    rows={2}
                                     value={form.description}
-                                    onChange={(e) =>
-                                        setForm({ ...form, description: e.target.value })
-                                    }
+                                    onChange={(e) => setForm({ ...form, description: e.target.value })}
                                 />
                             </Form.Group>
-                            <Button type="submit" variant="danger">
-                                Create
+
+                            <h6 className="mt-3">📍 Address</h6>
+                            {["street", "city", "state", "pincode"].map((field) => (
+                                <Form.Group className="mb-2" key={field}>
+                                    <Form.Label>{field}</Form.Label>
+                                    <Form.Control
+                                        value={form.address[field]}
+                                        onChange={(e) =>
+                                            setForm({
+                                                ...form,
+                                                address: { ...form.address, [field]: e.target.value },
+                                            })
+                                        }
+                                    />
+                                </Form.Group>
+                            ))}
+
+                            <Button type="submit" variant="danger" disabled={loading}>
+                                {loading ? <Spinner size="sm" animation="border" /> : "Create"}
                             </Button>
                         </Form>
                     </Card>
                 </Col>
+
                 <Col md={7}>
                     <Row xs={1} md={2} className="g-3">
-                        {hotels.length > 0 ? (
+                        {fetching ? (
+                            <p>Loading...</p>
+                        ) : hotels.length ? (
                             hotels.map((h) => (
                                 <Col key={h._id}>
-                                    <HotelCard hotel={h} isOwner onDelete={deleteHotel} />
+                                    <HotelCard hotel={h} onDelete={() => handleDelete(h._id)} />
                                 </Col>
                             ))
                         ) : (
-                            <Col>
-                                <p className="text-muted">No hotels found.</p>
-                            </Col>
+                            <p className="text-muted">No hotels yet.</p>
                         )}
                     </Row>
                 </Col>

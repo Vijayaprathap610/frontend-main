@@ -1,10 +1,9 @@
-import React, { useContext, useState } from 'react'
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Form, Button, Card, Container, Row, Col } from "react-bootstrap";
-import { AuthContext } from "../contexts/AuthContext.jsx";
-
+import { useAuth } from "../contexts/AuthContext.jsx";
 function Register() {
-    const { register } = useContext(AuthContext);
+    const { register } = useAuth();
     const navigate = useNavigate();
     const [form, setForm] = useState({
         name: "",
@@ -78,7 +77,7 @@ function Register() {
                                         <option value="seller">Seller</option>
                                     </Form.Select>
                                 </Form.Group>
-                                <Button type="submit" variant="danger" disabled={loading} className="w-100">
+                                <Button type="submit" variant="success" disabled={loading} className="w-100">
                                     {loading ? "Registering..." : "Register"}
                                 </Button>
                             </Form>
@@ -87,9 +86,7 @@ function Register() {
                 </Col>
             </Row>
         </Container>
-
-
-    )
+    );
 }
 
-export default Register
+export default Register;

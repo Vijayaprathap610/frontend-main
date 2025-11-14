@@ -63,3 +63,35 @@ body {
     top: -6px;
     right: -6px;
 }
+
+/* Profile page layout */
+.profile-page {
+    background: linear-gradient(to bottom right, #fff, #f7f7f7);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.card-md {
+    border-radius: 16px;
+    background-color: #fff;
+}
+
+.card-md .card-body {
+    padding: 2rem;
+}
+
+footer {
+    margin-top: auto;
+}
+
+
+.navbar-brand img {
+    transition: transform 0.3s ease;   
+ 
+}
+
+.navbar-brand img:hover {
+    transform: rotate(-10deg) scale(1.1);
+}
